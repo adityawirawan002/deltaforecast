@@ -63,7 +63,7 @@ The implementation verifies the invariant residual to `< 1e-9` across `p = 5%…
 ## Quickstart
 
 ```bash
-npm test        # build dist/worker.mjs + 27 unit, integration and bundle tests
+npm test        # build dist/worker.mjs + 28 unit, integration and bundle tests
 npm start       # http://127.0.0.1:8787/?mode=live (or ?mode=demo)
 npm run capture # refresh fixtures/snapshot.json and src/lib/snapshot-data.mjs
 npm run verify  # headless Chromium: 1440×900 + 390×844, screenshots, interaction checks
@@ -90,7 +90,7 @@ No dependencies, no API keys, no build toolchain. `npm test` builds `dist/worker
 
 ## Verification
 
-- `npm test`: **27/27 pass** (math, charts, HTTP routes, demo determinism, worker bundle).
+- `npm test`: **28/28 pass** (math, charts, HTTP routes, demo determinism, worker bundle).
 - `npm run verify`: 1440×900 and 390×844, **0 console errors, 0 page errors, 0 failed requests, 0px horizontal overflow**, and interaction checks for BTC/SOL switching, leverage 6×→20× (warning) →6× (reachable), catalyst selection, unsigned plan, and the pm-AMM τ slider.
 - `npm run verify:live`: confirms all three Jupiter Perps markets, live Polymarket crypto/macro catalysts, and all three Solana Mainnet accounts are live.
 
