@@ -1202,6 +1202,8 @@ function demoDesk() {
       swap: 'https://lite-api.jup.ag/swap/v1',
     },
     source_health: { jupiter: 'snapshot', polymarket: 'snapshot', solana_rpc: 'snapshot' },
+    liveSources: 0,
+    totalSources: 4,
   };
 }
 
@@ -1365,8 +1367,8 @@ async function loadDesk({ mode = 'live' } = {}) {
         swap: SWAP,
       },
       source_health: { jupiter: 'live', polymarket: 'live', solana_rpc: 'live' },
-      liveSources: 5,
-      totalSources: 5,
+      liveSources: 4,
+      totalSources: 4,
     };
     return cacheSet(cacheKey, { ...body, cached: false });
   } catch (error) {
