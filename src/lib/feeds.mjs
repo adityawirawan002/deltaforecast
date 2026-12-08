@@ -34,7 +34,8 @@ export const DEMO_PRICES = Object.freeze({ SOL: 59.27131596, BTC: 46915.44, ETH:
 
 const JUP = 'https://perps-api.jup.ag/v1';
 const GAMMA = 'https://gamma-api.polymarket.com';
-const RPC = 'https://solana-rpc.publicnode.com';
+const RPC_LIST = ['https://solana.api.pocket.network', 'https://solana-rpc.publicnode.com'];
+const RPC = RPC_LIST[0];
 const SWAP = 'https://lite-api.jup.ag/swap/v1';
 const CACHE_TTL_MS = 20_000;
 const cache = new Map();
@@ -78,13 +79,21 @@ async function fetchJson(url, init = {}, timeoutMs = 9_000) {
 }
 
 async function rpc(method, params) {
-  const payload = await fetchJson(RPC, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-  if (payload.error) throw new Error(`${method}: ${payload.error.message}`);
-  return payload.result;
+  let lastErr;
+  for (const endpoint of RPC_LIST) {
+    try {
+      const payload = await fetchJson(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+      if (payload.error) throw new Error(`${method}: ${payload.error.message}`);
+      return payload.result;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 }
 
 function marketFromSnapshot(symbol) {
