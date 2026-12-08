@@ -1,0 +1,18 @@
+{
+  "name": "deltaforecast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Event-risk hedge engine and pm-AMM liquidity simulator for Solana perpetuals.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "build:worker": "node scripts/build-worker.mjs",
+    "capture": "node scripts/capture-fixtures.mjs",
+    "test": "node scripts/build-worker.mjs && node --test",
+    "verify": "node scripts/verify-ui.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
