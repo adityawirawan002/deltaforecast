@@ -401,12 +401,17 @@ test('HTML desk contains all three working sections and provenance', async () =>
     'Connect Phantom',
     'Unsigned',
     'Solana Mainnet',
+    'VERIFIED',
+    'inline-plan-build',
+    'Build unsigned plan',
   ]) {
     assert.ok(html.includes(needle), `missing ${needle}`);
   }
   assert.ok(html.includes('id="payoff-chart"'));
+  assert.ok(html.includes('id="payoff-chart-compact"'));
   assert.ok(html.includes('id="impact-chart"'));
   assert.ok(html.includes('id="lvr-chart"'));
+  assert.ok(html.includes('id="inline-plan-output"'));
 });
 
 test('video route points at the release asset', async () => {
