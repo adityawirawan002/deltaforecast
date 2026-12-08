@@ -1571,7 +1571,9 @@ const CSS = `
 html,body{margin:0;padding:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 section{scroll-margin-top:76px}
 .chartwrap{overflow:hidden}
-.chartwrap svg{display:block;width:100%;height:auto}
+.chartwrap svg{display:block;width:100%;height:auto;margin:0 auto}
+.chartwrap.wide svg{max-width:760px}
+.chartwrap.compact svg{max-width:400px}
 .chartwrap.compact{display:none}
 @media(max-width:640px){.chartwrap.wide{display:none}.chartwrap.compact{display:block}}
 body{min-height:100vh;overflow-x:hidden}

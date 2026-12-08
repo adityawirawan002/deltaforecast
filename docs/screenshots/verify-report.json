@@ -1,5 +1,5 @@
 {
-  "base": "http://127.0.0.1:40139",
+  "base": "http://127.0.0.1:40477",
   "desktop": {
     "scrollWidth": 1440,
     "bodyScrollWidth": 1440,
@@ -31,12 +31,12 @@
     },
     {
       "name": "switch-btc",
-      "value": "$47,337.04",
+      "value": "$47,376.37",
       "pass": true
     },
     {
       "name": "leverage-20",
-      "liq": "$56.891",
+      "liq": "$56.913",
       "notional": "$50.0k",
       "pass": true
     },
@@ -101,5 +101,5 @@
       "pass": true
     }
   ],
-  "planExcerpt": "UNSIGNED · REQUIRES SIGNATURE · PRIVATE KEYS NEVER REQUESTED\n\nmode             live\nmarket           SOL  LONG\ncollateralUsd    $2.50k\nhedgeBudgetUsd   $300.00\ninput            EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\noutput           So11111111111111111111111111111111111111112\ninAmount         2500000000  (USDC base units)\noutAmount        41.726179 SOL  (41726178811 base units)\nslippageBps  "
+  "planExcerpt": "UNSIGNED · REQUIRES SIGNATURE · PRIVATE KEYS NEVER REQUESTED\n\nmode             live\nmarket           SOL  LONG\ncollateralUsd    $2.50k\nhedgeBudgetUsd   $300.00\ninput            EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\noutput           So11111111111111111111111111111111111111112\ninAmount         2500000000  (USDC base units)\noutAmount        41.750953 SOL  (41750953443 base units)\nslippageBps  "
 }
