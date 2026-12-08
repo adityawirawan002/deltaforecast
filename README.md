@@ -91,6 +91,7 @@ No dependencies, no API keys, no build toolchain. `npm test` builds `dist/worker
 ## Verification
 
 - `npm test`: **28/28 pass** (math, charts, HTTP routes, demo determinism, worker bundle).
+- `npm run verify:live` (2026-12-08T05:06:30Z): slot **478,867,583**; SOL **$59.5953** (−3.39%, $114.95M 24h), BTC **$47,198.72** (−0.47%, $71.60M), ETH **$1,442.14** (−2.65%, $13.73M); JLP long utilization **7.38% / 16.47% / 6.46%**, short **50.21%**; Jupiter Perps `PERPHj…2QJu` and Predict pm-AMM `GV1FM…N16y` executable, JLP pool `5BUwF…VKsq` owned by the perps program.
 - `npm run verify`: 1440×900 and 390×844, **0 console errors, 0 page errors, 0 failed requests, 0px horizontal overflow**, and interaction checks for BTC/SOL switching, leverage 6×→20× (warning) →6× (reachable), catalyst selection, unsigned plan, and the pm-AMM τ slider.
 - `npm run verify:live`: confirms all three Jupiter Perps markets, live Polymarket crypto/macro catalysts, and all three Solana Mainnet accounts are live.
 
