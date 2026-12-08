@@ -123,7 +123,16 @@ try {
   }
   checks.push({ name: 'catalyst-selected', value: await page.locator('#catalyst-body tr.sel').count() });
 
-  // Unsigned Jupiter plan
+  // Inline unsigned Jupiter plan inside Section 2
+  await page.locator('#inline-plan-build').click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#inline-plan-output');
+    return el && /UNSIGNED/.test(el.textContent);
+  }, { timeout: 30000 });
+  const inlinePlan = await page.locator('#inline-plan-output').innerText();
+  checks.push({ name: 'inline-plan-unsigned', value: inlinePlan.slice(0, 120), pass: inlinePlan.includes('private keys never requested') });
+
+  // Full unsigned Jupiter plan builder
   await page.locator('#plan-quote').click();
   await page.waitForFunction(() => {
     const el = document.querySelector('#plan-output');

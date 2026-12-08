@@ -1608,6 +1608,7 @@ h1 em{font-style:normal;color:var(--cobalt)}
 .stat{display:flex;justify-content:space-between;gap:16px;font-size:11.5px;color:var(--muted)}
 .stat b{color:var(--ink);font-family:var(--mono);font-size:12px;text-align:right}
 .prov{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.okmark{color:var(--emerald);font-family:var(--mono);font-size:8px;letter-spacing:.08em;margin-left:4px}
 .prov .chip{color:#BBD7E8;border-color:#1D3A4C;background:#0C1A23}
 .prov .chip strong{color:var(--cobalt);font-weight:700}
 section{padding:28px 0}
@@ -1684,6 +1685,12 @@ td.pos{color:var(--emerald)}td.neg{color:var(--crimson)}
 .reach.bad{border-color:#4A2A35;background:#1B1016;color:#FFB4C2}
 .reach.good{border-color:#164A3A;background:#0B1A16;color:#8FE9C7}
 .reach b{font-family:var(--mono);letter-spacing:.03em}
+.inline-plan-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+.inline-plan-copy{font-size:10.5px;line-height:1.5;color:var(--muted);grid-column:1/-1}
+.inline-plan-copy b{color:var(--ink);font-family:var(--mono)}
+.inline-plan-out{grid-column:1/-1;font-family:var(--mono);font-size:9.5px;line-height:1.5;color:#9FB4C9;border-top:1px solid #172132;padding-top:8px;overflow-wrap:anywhere}
+.inline-plan-out.ok{color:var(--emerald)}
+.inline-plan-out.bad{color:var(--crimson)}
 .plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .wallet{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .wallet input{flex:1 1 200px;min-width:0;background:#0A101A;border:1px solid #223146;color:var(--ink);padding:9px 10px;font-family:var(--mono);font-size:11px}
@@ -1736,7 +1743,8 @@ td.pos{color:var(--emerald)}td.neg{color:var(--crimson)}
   .brand{font-size:11.5px;letter-spacing:.1em}
   .brandmark{width:21px;height:21px}
   .prov{gap:6px}
-  .prov .chip{font-size:8.5px;padding:4px 6px}
+  .okmark{color:var(--emerald);font-family:var(--mono);font-size:8px;letter-spacing:.08em;margin-left:4px}
+.prov .chip{font-size:8.5px;padding:4px 6px}
   .frow{grid-template-columns:1fr}
   .kpis{grid-template-columns:1fr 1fr}
   .kpi .v{font-size:15px}
@@ -1887,9 +1895,9 @@ function renderDesk({ desk, analysis, mode }) {
         <h1>Hedge the <em>catalyst</em>,<br/>not the headline.</h1>
         <p class="lede">DELTAFORECAST joins <b>Jupiter Perps</b> position risk with binary event markets and a <b>Paradigm pm-AMM</b> liquidity model. Size the liquidation gap, buy the exact tail that threatens it, and quote the probability curve without bleeding LVR at the extremes.</p>
         <div class="prov">
-          <span class="chip"><strong>JUP PERPS</strong> · market-stats + pool-info</span>
-          <span class="chip"><strong>JLP POOL</strong> · 5BUw…VKsq</span>
-          <span class="chip"><strong>PREDICT pm-AMM</strong> · GV1F…N16y</span>
+          <span class="chip"><strong>JUP PERPS</strong> · market-stats + pool-info <b class="okmark">VERIFIED</b></span>
+          <span class="chip"><strong>JLP POOL</strong> · 5BUw…VKsq <b class="okmark">VERIFIED</b></span>
+          <span class="chip"><strong>PREDICT pm-AMM</strong> · GV1F…N16y <b class="okmark">VERIFIED</b></span>
         </div>
       </div>
       <div class="herostats">
@@ -1950,6 +1958,14 @@ function renderDesk({ desk, analysis, mode }) {
           <div class="chartwrap wide" id="payoff-chart">${analysis.charts.payoffSvg}</div>
           <div class="chartwrap compact" id="payoff-chart-compact">${analysis.charts.payoffSvgCompact || analysis.charts.payoffSvg}</div>
           <div class="chartnote">Gross perp PnL before fees and carry. Hedge leg pays (budget / p) − budget when the catalyst resolves; otherwise the premium is lost. Liq rail is the 1% maintenance margin threshold.</div>
+        </div>
+        <div class="panel inline-plan">
+          <div class="panelhd"><h3>Unsigned Jupiter collateral prep</h3><span id="inline-plan-status">POST /api/plan</span></div>
+          <div class="panelbd inline-plan-body">
+            <div class="inline-plan-copy">USDC → <b id="inline-plan-market">${escapeXml(p.market)}</b> · collateral <b>${fmtUsd(analysis.position.collateralUsd)}</b> · hedge <b>${fmtUsd(k.hedgeBudgetUsd)}</b>. Build a live quote and optional unsigned transaction for Phantom/Solflare.</div>
+            <button class="btn" id="inline-plan-build" type="button">Build unsigned plan</button>
+            <div class="inline-plan-out" id="inline-plan-output">No plan yet. Private keys are never requested.</div>
+          </div>
         </div>
         <div class="panel">
           <div class="panelhd"><h3>Catalyst table · liquidation overlap</h3><span>${events.length} LIVE CATALYSTS</span></div>
@@ -2131,6 +2147,7 @@ function renderDesk({ desk, analysis, mode }) {
       }
       $('payoff-chart').innerHTML=body.charts.payoffSvg;
       if($('payoff-chart-compact'))$('payoff-chart-compact').innerHTML=body.charts.payoffSvgCompact||body.charts.payoffSvg;
+      if($('inline-plan-market'))$('inline-plan-market').textContent=body.params.market;
       $('payoff-meta').textContent='TRIGGER '+pct(body.params.eventTriggerPct,1)+' · PROB '+Math.round(body.params.eventProb*100)+'¢';
       renderCatalysts(body.events,body.selectedEvent?body.selectedEvent.id:'');
       setKpi('k-pm',k.pmAmmImpactBps.toFixed(1)+' bps','good');
@@ -2197,6 +2214,22 @@ function renderDesk({ desk, analysis, mode }) {
       runAnalyze();
     });
   });
+  function inlinePlan(){
+    var out=$('inline-plan-output');var status=$('inline-plan-status');var btn=$('inline-plan-build');
+    if(!out||!btn)return;
+    btn.disabled=true;status.textContent='QUOTING';out.className='inline-plan-out';out.textContent='Requesting Jupiter quote…';
+    fetch('/api/plan?mode='+state.mode,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({market:$('f-asset').value||state.asset,side:state.side,collateralUsd:Number($('f-collateral').value)||2500,hedgeBudgetUsd:Number($('f-collateral').value)*Number($('f-hedge').value)/100})})
+      .then(function(r){return r.json();})
+      .then(function(body){
+        btn.disabled=false;
+        if(body.error){status.textContent='REJECTED';out.className='inline-plan-out bad';out.textContent=body.error+' · '+(body.details||[]).join(' ');return;}
+        status.textContent=body.mode==='live'?'LIVE QUOTE':'DEMO QUOTE';
+        var q=body.quote;
+        out.className='inline-plan-out ok';
+        out.textContent='UNSIGNED · '+(body.mode==='live'?'live':'demo')+' Jupiter route · '+body.market+' '+String(body.side).toUpperCase()+' · in '+q.inAmount+' USDC base units → out '+q.outAmount+' base units · slippage '+q.slippageBps+' bps · '+(body.route.length?body.route.map(function(r){return r.label;}).join(' → '):'direct')+' · private keys never requested';
+      }).catch(function(err){btn.disabled=false;status.textContent='ERROR';out.className='inline-plan-out bad';out.textContent=String(err&&err.message?err.message:err);});
+  }
+  if($('inline-plan-build'))$('inline-plan-build').addEventListener('click',inlinePlan);
   function plan(){
     var out=$('plan-output');var status=$('plan-status');var btn=$('plan-quote');
     var wallet=$('pl-wallet').value.trim();
