@@ -1,5 +1,5 @@
 {
-  "base": "http://127.0.0.1:34789",
+  "base": "http://127.0.0.1:44681",
   "desktop": {
     "scrollWidth": 1440,
     "bodyScrollWidth": 1440,
@@ -31,12 +31,12 @@
     },
     {
       "name": "switch-btc",
-      "value": "$47,234.76",
+      "value": "$47,271.06",
       "pass": true
     },
     {
       "name": "leverage-20",
-      "liq": "$56.702",
+      "liq": "$56.751",
       "notional": "$50.0k",
       "pass": true
     },
@@ -56,7 +56,7 @@
     },
     {
       "name": "inline-plan-unsigned",
-      "value": "UNSIGNED · live Jupiter route · SOL LONG · in 2500000000 USDC base units → out 41929487352 base units · slippage 50 bps ",
+      "value": "UNSIGNED · live Jupiter route · SOL LONG · in 2500000000 USDC base units → out 41847183478 base units · slippage 50 bps ",
       "pass": true
     },
     {
@@ -106,5 +106,5 @@
       "pass": true
     }
   ],
-  "planExcerpt": "UNSIGNED · REQUIRES SIGNATURE · PRIVATE KEYS NEVER REQUESTED\n\nmode             live\nmarket           SOL  LONG\ncollateralUsd    $2.50k\nhedgeBudgetUsd   $300.00\ninput            EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\noutput           So11111111111111111111111111111111111111112\ninAmount         2500000000  (USDC base units)\noutAmount        41.930109 SOL  (41930108690 base units)\nslippageBps  "
+  "planExcerpt": "UNSIGNED · REQUIRES SIGNATURE · PRIVATE KEYS NEVER REQUESTED\n\nmode             live\nmarket           SOL  LONG\ncollateralUsd    $2.50k\nhedgeBudgetUsd   $300.00\ninput            EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\noutput           So11111111111111111111111111111111111111112\ninAmount         2500000000  (USDC base units)\noutAmount        41.847897 SOL  (41847897012 base units)\nslippageBps  "
 }
