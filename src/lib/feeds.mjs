@@ -162,7 +162,7 @@ export function demoDesk() {
       market: 'SOL',
       side: 'long',
       collateralUsd: 2500,
-      leverage: 10,
+      leverage: 6,
       notionalUsd: 25000,
       holdDays: 7,
       hedgeBudgetPct: 12,
@@ -211,18 +211,23 @@ function parseStrike(question) {
 }
 
 function liveEvents(poly, markets) {
-  const out = [];
+  const candidates = [];
+  const seen = new Set();
   for (const m of poly) {
     const question = m.question || '';
+    if (seen.has(question)) continue;
     const asset = classify(question);
     if (!asset) continue;
     const probability = num(JSON.parse(m.outcomePrices || '[]')[0], NaN);
     if (!(probability > 0 && probability < 1)) continue;
+    const volume = num(m.volume24hr);
+    if (volume < 1000) continue;
     const strike = parseStrike(question);
     if (asset !== 'MACRO' && (!(strike > 0) || !/dip|below|less than|under/i.test(question))) continue;
     const spot = asset === 'MACRO' ? null : markets.find((x) => x.symbol === asset)?.price ?? null;
-    const shockPct = spot ? Number((((strike / spot) - 1) * 100).toFixed(2)) : -10;
-    out.push(enrichEvent({
+    const shockPct = spot ? Number((((strike / spot) - 1) * 100).toFixed(2)) : -9;
+    seen.add(question);
+    candidates.push(enrichEvent({
       id: String(m.id),
       question,
       slug: m.slug,
@@ -234,20 +239,37 @@ function liveEvents(poly, markets) {
       strike,
       probability,
       entryPrice: probability,
-      volume24h: num(m.volume24hr),
+      volume24h: volume,
       endDate: m.endDate,
       kind: asset === 'MACRO' ? 'macro' : 'price',
       oneDayPriceChange: num(m.oneDayPriceChange),
     }, markets));
-    if (out.length >= 8) break;
   }
-  return out;
+  return candidates;
+}
+
+function curateLive(events) {
+  const actionable = (e) => e.probability >= 0.02 && e.probability <= 0.85;
+  const pick = (asset, limit) => events
+    .filter((e) => e.market === asset)
+    .sort((a, b) => Number(actionable(b)) - Number(actionable(a)) || b.volume24h - a.volume24h)
+    .slice(0, limit);
+  const selected = [
+    ...pick('SOL', 2),
+    ...pick('BTC', 2),
+    ...pick('ETH', 2),
+    ...pick('MACRO', 2),
+  ];
+  return selected.length ? selected : events.slice(0, 8);
 }
 
 /**
- * Live desk. Wave 1: 3 Jupiter stats + Polymarket + Solana slot = 5 calls.
- * Wave 2: 3 pool-info + 3 program accounts = 6 calls (two sub-waves of 3).
- * A failure in one source falls back to the frozen snapshot for that source.
+ * Live desk. Waves never exceed 5 concurrent calls:
+ *  1. three Jupiter stats + Solana slot + headline Gamma tape (5)
+ *  2. three Jupiter pool-info (3)
+ *  3. three Polymarket per-asset searches (3)
+ *  4. three Solana program accounts (3)
+ * Any failure falls back to the frozen snapshot so the desk always renders.
  */
 export async function loadDesk({ mode = 'live' } = {}) {
   const normalized = String(mode).toLowerCase() === 'demo' ? 'demo' : 'live';
@@ -257,17 +279,22 @@ export async function loadDesk({ mode = 'live' } = {}) {
   if (normalized === 'demo') return cacheSet(cacheKey, { ...demoDesk(), cached: false });
 
   try {
-    const [solStats, btcStats, ethStats, poly, slot] = await Promise.all([
+    const [solStats, btcStats, ethStats, slot, poly] = await Promise.all([
       fetchJson(`${JUP}/market-stats?mint=${JUPITER_MINTS.SOL}`),
       fetchJson(`${JUP}/market-stats?mint=${JUPITER_MINTS.BTC}`),
       fetchJson(`${JUP}/market-stats?mint=${JUPITER_MINTS.ETH}`),
-      fetchJson(`${GAMMA}/markets?active=true&closed=false&limit=100&order=volume24hr&ascending=false`),
       rpc('getSlot', []),
+      fetchJson(`${GAMMA}/markets?active=true&closed=false&limit=100&order=volume24hr&ascending=false`),
     ]);
     const [solPool, btcPool, ethPool] = await Promise.all([
       fetchJson(`${JUP}/pool-info?mint=${JUPITER_MINTS.SOL}`),
       fetchJson(`${JUP}/pool-info?mint=${JUPITER_MINTS.BTC}`),
       fetchJson(`${JUP}/pool-info?mint=${JUPITER_MINTS.ETH}`),
+    ]);
+    const searches = await Promise.all([
+      fetchJson(`${GAMMA}/public-search?q=bitcoin&limit_per_type=20&events_status=active`),
+      fetchJson(`${GAMMA}/public-search?q=solana&limit_per_type=20&events_status=active`),
+      fetchJson(`${GAMMA}/public-search?q=ethereum&limit_per_type=20&events_status=active`),
     ]);
     const accounts = await Promise.all(
       PROGRAM_ADDRESSES.map((p) =>
@@ -280,14 +307,17 @@ export async function loadDesk({ mode = 'live' } = {}) {
       marketFromLive('BTC', btcStats, btcPool),
       marketFromLive('ETH', ethStats, ethPool),
     ];
-    const rawEvents = liveEvents(Array.isArray(poly) ? poly : [], markets);
-    const events = [...rawEvents].sort((a, b) => {
-      const aAct = a.probability >= 0.05 && a.probability <= 0.80 ? 1 : 0;
-      const bAct = b.probability >= 0.05 && b.probability <= 0.80 ? 1 : 0;
-      return bAct - aAct || b.volume24h - a.volume24h;
-    });
-    const bestEvent = events[0];
+    const polyMarkets = Array.isArray(poly) ? [...poly] : [];
+    for (const search of searches) {
+      for (const event of search.events || []) {
+        for (const market of event.markets || []) polyMarkets.push(market);
+      }
+    }
+    const events = curateLive(liveEvents(polyMarkets, markets));
     const demo = demoDesk();
+    const preferred = events.find((e) => e.market === 'SOL' && e.probability >= 0.02 && e.probability <= 0.85)
+      || events.find((e) => e.market === 'BTC' && e.probability >= 0.02 && e.probability <= 0.85)
+      || events[0];
     const body = {
       mode: 'live',
       source: 'live',
@@ -295,7 +325,7 @@ export async function loadDesk({ mode = 'live' } = {}) {
       capturedAt: new Date().toISOString(),
       slot,
       markets,
-      events: events.length ? events : demo.events,
+      events,
       chain: {
         rpc: RPC,
         slot,
@@ -315,14 +345,14 @@ export async function loadDesk({ mode = 'live' } = {}) {
         ...demo.defaults,
         position: {
           ...demo.defaults.position,
-          eventProb: bestEvent?.probability ?? demo.defaults.position.eventProb,
-          eventTriggerPct: bestEvent?.triggerPct ?? demo.defaults.position.eventTriggerPct,
-          marketId: bestEvent?.id ?? demo.defaults.position.marketId,
+          eventProb: preferred?.probability ?? demo.defaults.position.eventProb,
+          eventTriggerPct: preferred?.triggerPct ?? demo.defaults.position.eventTriggerPct,
+          marketId: preferred?.id ?? demo.defaults.position.marketId,
         },
       },
       provenance: {
-        jupiter: 'https://perps-api.jup.ag/v1',
-        polymarket: 'https://gamma-api.polymarket.com',
+        jupiter: JUP,
+        polymarket: GAMMA,
         solana: RPC,
         swap: SWAP,
       },
@@ -373,7 +403,12 @@ export function buildPmamm({ p = 0.43, L = 2500000, tradeUsd = 2500, tauDays = 7
     poolValueUsd: reserves.valueUsd,
     dynamicL,
     note: 'Static pm-AMM has uniform LVR of 1/(2τ) in pool value; dynamic liquidity L(τ)=L₀√(τ/T) keeps expected LVR constant through expiry.',
-    charts: { impactSvg: pmAmmImpactSvg(rows), lvrSvg: pmAmmLvrSvg(lvr) },
+    charts: {
+      impactSvg: pmAmmImpactSvg(rows),
+      impactSvgCompact: pmAmmImpactSvg(rows, { compact: true }),
+      lvrSvg: pmAmmLvrSvg(lvr),
+      lvrSvgCompact: pmAmmLvrSvg(lvr, { compact: true }),
+    },
   };
 }
 

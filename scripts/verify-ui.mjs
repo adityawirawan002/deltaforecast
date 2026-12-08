@@ -96,14 +96,24 @@ try {
   await page.locator('.market[data-asset="SOL"]').click();
   await page.waitForTimeout(600);
 
-  // Leverage 10 -> 20
+  // Leverage slider: 10x -> 20x (spec), then back to the reachable 6x
   const leverage = page.locator('#f-leverage');
+  await leverage.fill('10');
+  await leverage.dispatchEvent('input');
+  await page.waitForTimeout(600);
   await leverage.fill('20');
   await leverage.dispatchEvent('input');
   await page.waitForTimeout(700);
   const liq = await page.locator('[data-k="liquidationPrice"]').innerText();
   const notional = await page.locator('[data-k="notionalUsd"]').innerText();
   checks.push({ name: 'leverage-20', liq, notional, pass: notional.includes('50') });
+  const reachBad = await page.locator('#reach').getAttribute('class');
+  checks.push({ name: 'reach-warning', value: reachBad, pass: reachBad.includes('bad') });
+  await page.locator('#f-leverage').fill('6');
+  await page.locator('#f-leverage').dispatchEvent('input');
+  await page.waitForTimeout(600);
+  const reachGood = await page.locator('#reach').getAttribute('class');
+  checks.push({ name: 'reach-ok-at-6x', value: reachGood, pass: reachGood.includes('good') });
 
   // Catalyst click (second row)
   const rows = page.locator('#catalyst-body tr');
@@ -121,6 +131,8 @@ try {
   }, { timeout: 30000 });
   const planText = await page.locator('#plan-output').innerText();
   checks.push({ name: 'plan-unsigned', pass: planText.includes('PRIVATE KEYS NEVER REQUESTED') });
+  await page.evaluate(() => document.querySelector('#builder .chartbox')?.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(OUT, '02-event-hedge-payoff.png') });
 
   // Section 03 + time-to-expiry slider
@@ -143,6 +155,15 @@ try {
   await mpage.waitForTimeout(1000);
   const mobileMetrics = await overflow(mpage);
   checks.push({ name: 'mobile-overflow', ...mobileMetrics, pass: mobileMetrics.scrollWidth <= mobileMetrics.innerWidth });
+  const compactVisible = await mpage.locator('#payoff-chart-compact').isVisible();
+  const wideHidden = await mpage.locator('#payoff-chart').isHidden();
+  checks.push({ name: 'mobile-compact-chart', pass: compactVisible && wideHidden });
+  const compactFonts = await mpage.locator('#payoff-chart-compact svg text').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('font-size')));
+  checks.push({ name: 'mobile-chart-font', value: compactFonts, pass: compactFonts.includes('13') });
+  await mpage.locator('#payoff-chart-compact').scrollIntoViewIfNeeded();
+  await mpage.waitForTimeout(250);
+  await mpage.evaluate(() => window.scrollTo(0, 0));
+  await mpage.waitForTimeout(250);
   await mpage.screenshot({ path: path.join(OUT, '04-mobile-risk-desk.png') });
   await mobile.close();
 

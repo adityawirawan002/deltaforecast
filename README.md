@@ -2,76 +2,112 @@
 
 **Event-Risk Hedge Engine & Paradigm `pm-AMM` Liquidity Simulator for Solana Perpetuals.**
 
-Built for the official **Solana Foundation Perps and Prediction Markets Hackathon**.
+Entry for the Solana Foundation **Perps and Prediction Markets** hackathon.
 
-- **Live Mainnet Desk (Zero API Keys Required):** https://deltaforecast.moni-craft.workers.dev/?mode=live
-- **Walkthrough Video:** https://deltaforecast.moni-craft.workers.dev/video
-- **Source Code:** https://github.com/adityawirawan002/deltaforecast
-- **Embeddable SVGs:** [`/embed/payoff.svg`](https://deltaforecast.moni-craft.workers.dev/embed/payoff.svg) · [`/embed/pmamm.svg`](https://deltaforecast.moni-craft.workers.dev/embed/pmamm.svg)
+![Perps risk desk](docs/screenshots/01-perps-risk-desk.png)
 
----
+## The problem
 
-## The Problem
+A Jupiter Perps trader who is long SOL at 10× is liquidated around a 9.9% adverse move. The catalyst that actually threatens that position — a Polymarket strike at −15% or a hawkish FOMC surprise — arrives *after* the liquidation rail. A stop-loss does not help when the wick gaps through it, and the hedge that would have paid out is not sized against the position's real liquidation geometry.
 
-Solana perpetuals traders on **Jupiter Perps** (`$200M+` daily volume across `SOL`, `BTC`, `ETH`) face two structural failure modes around discrete catalysts (FOMC rate decisions, BTC crash thresholds):
+DELTAFORECAST makes that gap the product: it joins live Jupiter Perps position risk to live binary event markets, prices the hedge, and tells the trader the maximum leverage at which the hedge can still pay before liquidation.
 
-1. **Gap-through liquidations:** Continuous stop-losses slip or gap past maintenance rails during sudden event wicks, while JLP borrow carry compounds every hour.
-2. **Broken binary AMM liquidity at the tails:** Constant-product AMMs (`x · y = k`) concentrate depth at `p = 50¢` and starve the `10¢–43¢` tail probabilities where crash hedges actually trade, while bleeding asymmetric Loss-Versus-Rebalancing (LVR).
+## The wedge
 
-## What DELTAFORECAST Does
+1. **Position risk, not a chart.** Notional, open/close fees, hourly JLP borrow carry, exact 1% maintenance liquidation price, and distance-to-liquidation for SOL, BTC, and ETH perps.
+2. **Event hedge with reachability.** A binary YES position bought at probability `p` pays `budget / p` if the catalyst resolves. The desk computes the payoff curve from −35% to +35%, the drawdown reduction at the trigger, and whether the trigger lands **before** the liquidation rail. If it does not, the UI states the maximum leverage that keeps the hedge reachable.
+3. **Paradigm `pm-AMM` liquidity lab.** Exact Gaussian invariant reserves, dynamic `L(τ) = L₀√(τ/T)` liquidity, integrated trade impact for `$100–$25,000`, and normalized LVR across `p ∈ [5%, 95%]` compared with CPMM and LMSR at the same pool value.
+4. **Non-custodial execution prep.** Live Jupiter Lite `USDC → SOL/BTC/ETH` quote and an optional unsigned transaction for Phantom/Solflare. No private key is ever requested, transmitted, or stored.
 
-DELTAFORECAST unifies **live Jupiter Perps position risk**, **live binary event catalysts**, **Paradigm's Gaussian `pm-AMM` invariant**, and **non-custodial Jupiter Swap collateral routing** into one zero-custody Solana trading desk:
+## Live data (zero API keys)
 
-1. **Live Jupiter Perps Tape (`SOL`, `BTC`, `ETH`)** — Real-time spot mark, 24h change & volume, JLP Long/Short utilization bars, and hourly borrow rates straight from `perps-api.jup.ag/v1`.
-2. **Position Risk Engine + Event-Risk Hedge Matcher** — Computes exact notional, `1%` maintenance liquidation price, 7-day JLP borrow carry, and ranks active crypto/macro prediction markets (`gamma-api.polymarket.com`) by liquidation overlap. Renders a deterministic **Unhedged vs. Event-Hedged Payoff SVG** showing exact drawdown reduction at the catalyst trigger.
-3. **Paradigm Static & Dynamic `pm-AMM` Liquidity Lab** — Solves the exact Paradigm Gaussian invariant:
-   $$(y - x)\,\Phi\!\left(\frac{y - x}{L}\right) + L\,\phi\!\left(\frac{y - x}{L}\right) - y = 0$$
-   with dynamic time-decay scaling $L(\tau) = L_0\sqrt{\tau / T}$, comparing integrated swap impact (bps) across `$100–$25,000` order sizes and normalized LP LVR (`1 / 2τ` uniform for `pm-AMM` vs. tail blow-up for `CPMM` and `LMSR`) at identical initial probability $p_0$ and pool dollar value.
-4. **Non-Custodial Collateral & Hedge Prep (`POST /api/plan`)** — Quotes live `USDC → SOL/BTC/ETH` collateral routes via `lite-api.jup.ag/swap/v1/quote` and optionally assembles an **unsigned VersionedTransaction** via `/swap/v1/swap` when a Solana public key is provided. Private keys are never requested or stored.
-5. **Live Solana Mainnet On-Chain Verification** — Verifies live mainnet slot and account state via Solana RPC (`getMultipleAccounts`) for:
-   - **Jupiter Perps Program:** `PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu` (executable)
-   - **Jupiter JLP Pool:** `5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq`
-   - **Predict `pm-AMM` Program:** `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` (executable)
+| Source | Endpoint | Used for |
+|---|---|---|
+| Jupiter Perps | `perps-api.jup.ag/v1/market-stats`, `/pool-info` | SOL/BTC/ETH mark, 24h change and volume, JLP long/short utilization and hourly borrow |
+| Polymarket Gamma | `gamma-api.polymarket.com` | Crypto price strikes and Fed/macro catalysts |
+| Solana Mainnet RPC | `solana-rpc.publicnode.com` | `getSlot` + `getAccountInfo` liveness for Jupiter Perps, JLP pool, Predict pm-AMM |
+| Jupiter Lite Swap | `lite-api.jup.ag/swap/v1` | USDC collateral quote and unsigned swap assembly |
 
----
+Outbound calls are capped at **5 concurrent requests** per wave and cached for 20 seconds. `?mode=demo` performs **zero sockets** and renders a byte-identical frozen snapshot (`src/lib/snapshot-data.mjs`).
 
-## Screenshots
+## Mathematics
 
-| Live Perps Tape & Hero | Event-Risk Payoff & Catalyst Matcher |
-|---|---|
-| ![Hero](docs/screenshots/01-desktop-hero.png) | ![Payoff](docs/screenshots/02-desktop-payoff.png) |
+**Perp liquidation.** With collateral `C`, notional `N = C·ℓ`, maintenance margin `M = 1%·C`:
 
-| Paradigm `pm-AMM` Impact & LVR Lab | Non-Custodial Collateral Route & On-Chain Proof |
-|---|---|
-| ![pm-AMM Lab](docs/screenshots/03-desktop-pmamm.png) | ![Collateral Plan](docs/screenshots/04-desktop-plan.png) |
-
----
-
-## Quickstart & Verification (Zero Dependencies, Zero API Keys)
-
-```bash
-git clone https://github.com/adityawirawan002/deltaforecast.git
-cd deltaforecast
-npm test     # builds dist/worker.mjs and runs all 26 unit + integration + worker-bundle tests
-npm start    # starts local server on http://127.0.0.1:8787 (?mode=live by default, ?mode=demo offline)
+```
+liq_long  = P·(1 − (C − M)/N) = P·(1 − 0.99/ℓ)
+liq_short = P·(1 + 0.99/ℓ)
 ```
 
-### HTTP API Endpoints
+Fees are `0.06%` of notional at open and close; carry is `hourlyBorrowRate · 24 · holdDays · N`. A hedge at trigger `t` is reachable only when `|t| < 0.99/ℓ`, i.e. `ℓ < 0.99/|t|`.
+
+**Binary event hedge.** Buying `B` dollars of YES at probability `p` gives `B/p` shares, each settling at `$1`:
+
+```
+max_payout = B / p
+net_gain   = B/p − B
+```
+
+**Paradigm static pm-AMM.** With `u = Φ⁻¹(p)`:
+
+```
+x(p) = L·(u·p + φ(u) − u)
+y(p) = L·(u·p + φ(u))
+invariant: (y − x)·Φ((y − x)/L) + L·φ((y − x)/L) − y = 0
+```
+
+The implementation verifies the invariant residual to `< 1e-9` across `p = 5%…95%` and confirms the marginal price `Φ((y − x)/L) = p`.
+
+**Dynamic pm-AMM.** `L(τ) = L₀·√(τ/T)` keeps expected LVR constant through expiry. Static pm-AMM LVR is exactly `1/(2τ)` of pool value at every price; CPMM and LMSR are evaluated from their value functions and normalized to that rate. At the tails, CPMM LVR is roughly `1.85×` and LMSR roughly `1.23×` the pm-AMM rate over `p ∈ [5%, 95%]`.
+
+## Quickstart
+
+```bash
+npm test        # build dist/worker.mjs + 27 unit, integration and bundle tests
+npm start       # http://127.0.0.1:8787/?mode=live (or ?mode=demo)
+npm run capture # refresh fixtures/snapshot.json and src/lib/snapshot-data.mjs
+npm run verify  # headless Chromium: 1440×900 + 390×844, screenshots, interaction checks
+npm run verify:live # literal live Jupiter / Polymarket / Solana RPC numbers
+```
+
+No dependencies, no API keys, no build toolchain. `npm test` builds `dist/worker.mjs` with a zero-dependency static ESM bundler and fails if the bundle contains any dynamic `import()`, `node:fs`, or bare specifier.
+
+## Routes
 
 | Route | Description |
 |---|---|
-| `GET /` | Interactive trading desk (`?mode=live` default, `?mode=demo` deterministic offline snapshot) |
-| `GET /api/health` | Service status, Solana slot, and runtime mode |
-| `GET /api/desk` | Full Jupiter Perps markets, ranked event catalysts, Solana program proofs, and `pm-AMM` ladder |
-| `GET /api/simulate` | Recomputes perp risk, event hedge payoff, `pm-AMM` curves, and inline SVGs |
-| `GET /api/pmamm` | Standalone Paradigm `pm-AMM` vs `CPMM` vs `LMSR` impact & LVR profile |
-| `POST /api/plan` | Non-custodial Jupiter Swap quote + optional unsigned versioned transaction |
-| `GET /embed/payoff.svg` | Standalone embeddable Unhedged vs. Hedged Payoff SVG (`image/svg+xml`) |
-| `GET /embed/pmamm.svg` | Standalone embeddable Dynamic `pm-AMM` Impact SVG (`image/svg+xml`) |
-| `GET /video` | Captioned HD walkthrough demo page |
+| `GET /` | Single-screen risk desk, cleanly scrollable; `?mode=live` (default) or `?mode=demo` |
+| `GET /video` | Walkthrough player for the `v1.0.0` release asset |
+| `GET /api/health` | Service identity, mode, upstream list, zero-key confirmation |
+| `GET /api/desk` | Markets, catalysts, verified programs, defaults, pm-AMM ladder |
+| `GET /api/simulate` | Position, hedge payoff series, reachability, pm-AMM impact/LVR, inline SVGs |
+| `GET /api/pmamm` | Standalone pm-AMM vs CPMM vs LMSR impact and LVR profile |
+| `POST /api/plan` | Unsigned Jupiter collateral quote/transaction; never touches a private key |
+| `GET /embed/payoff.svg` | Standalone payoff SVG |
+| `GET /embed/pmamm.svg` | Standalone impact SVG |
 
----
+`GET /api/simulate` accepts `market`, `side`, `collateral`, `leverage`, `holdDays`, `hedgeBudgetPct`, `eventProb`, `eventTriggerPct`, `p`, `L`, `tradeUsd`, `tauDays`, `totalDays`.
 
-## License
+## Verification
 
-MIT — see [LICENSE](LICENSE).
+- `npm test`: **27/27 pass** (math, charts, HTTP routes, demo determinism, worker bundle).
+- `npm run verify`: 1440×900 and 390×844, **0 console errors, 0 page errors, 0 failed requests, 0px horizontal overflow**, and interaction checks for BTC/SOL switching, leverage 6×→20× (warning) →6× (reachable), catalyst selection, unsigned plan, and the pm-AMM τ slider.
+- `npm run verify:live`: confirms all three Jupiter Perps markets, live Polymarket crypto/macro catalysts, and all three Solana Mainnet accounts are live.
+
+Screenshots: [`01-perps-risk-desk.png`](docs/screenshots/01-perps-risk-desk.png) · [`02-event-hedge-payoff.png`](docs/screenshots/02-event-hedge-payoff.png) · [`03-pmamm-lvr-lab.png`](docs/screenshots/03-pmamm-lvr-lab.png) · [`04-mobile-risk-desk.png`](docs/screenshots/04-mobile-risk-desk.png)
+
+## Architecture
+
+```
+src/worker.mjs      Cloudflare Workers entry (export default { fetch })
+src/server.mjs      local Node HTTP dev server
+src/app.mjs         routes, validation, analysis assembly
+src/lib/perps.mjs   pure perp + binary hedge math
+src/lib/pmamm.mjs   normal CDF/quantile, exact reserves, impact, LVR
+src/lib/charts.mjs  deterministic inline SVG charts
+src/lib/feeds.mjs   live/demo sources, curation, unsigned plan
+src/lib/render.mjs  server-rendered desk, video page, 404
+scripts/            capture, static bundler, UI + live verification
+```
+
+Non-custodial analytics only. MIT licensed.

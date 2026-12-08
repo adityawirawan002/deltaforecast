@@ -1,5 +1,5 @@
 {
-  "base": "http://127.0.0.1:38481",
+  "base": "http://127.0.0.1:34885",
   "desktop": {
     "scrollWidth": 1440,
     "bodyScrollWidth": 1440,
@@ -23,7 +23,7 @@
     },
     {
       "name": "desktop-svg-count",
-      "value": 3
+      "value": 6
     },
     {
       "name": "desktop-programs",
@@ -31,13 +31,23 @@
     },
     {
       "name": "switch-btc",
-      "value": "$46,944.04",
+      "value": "$47,296.33",
       "pass": true
     },
     {
       "name": "leverage-20",
-      "liq": "$56.288",
+      "liq": "$56.693",
       "notional": "$50.0k",
+      "pass": true
+    },
+    {
+      "name": "reach-warning",
+      "value": "reach bad",
+      "pass": true
+    },
+    {
+      "name": "reach-ok-at-6x",
+      "value": "reach good",
       "pass": true
     },
     {
@@ -59,7 +69,37 @@
       "bodyScrollWidth": 390,
       "innerWidth": 390,
       "pass": true
+    },
+    {
+      "name": "mobile-compact-chart",
+      "pass": true
+    },
+    {
+      "name": "mobile-chart-font",
+      "value": [
+        "12",
+        "10.5",
+        "10.5",
+        "10.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "12.5",
+        "13",
+        "13"
+      ],
+      "pass": true
     }
   ],
-  "planExcerpt": "UNSIGNED · REQUIRES SIGNATURE · PRIVATE KEYS NEVER REQUESTED\n\nmode             live\nmarket           SOL  LONG\ncollateralUsd    $2.50k\nhedgeBudgetUsd   $300.00\ninput            EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\noutput           So11111111111111111111111111111111111111112\ninAmount         2500000000  (USDC base units)\noutAmount        42.182363 SOL  (42182363041 base units)\nslippageBps  "
+  "planExcerpt": "UNSIGNED · REQUIRES SIGNATURE · PRIVATE KEYS NEVER REQUESTED\n\nmode             live\nmarket           SOL  LONG\ncollateralUsd    $2.50k\nhedgeBudgetUsd   $300.00\ninput            EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\noutput           So11111111111111111111111111111111111111112\ninAmount         2500000000  (USDC base units)\noutAmount        41.871189 SOL  (41871188721 base units)\nslippageBps  "
 }

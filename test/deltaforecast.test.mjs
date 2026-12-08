@@ -333,6 +333,26 @@ test('GET /api/simulate rejects invalid parameters explicitly', async () => {
   assert.ok(Array.isArray(body.details));
 });
 
+test('liquidation reachability tells the trader whether the hedge arrives in time', async () => {
+  const early = await (await handleRequest(
+    request('/api/simulate?mode=demo&market=SOL&side=long&leverage=6&eventProb=0.43&eventTriggerPct=-15.5'),
+    {},
+  )).json();
+  assert.equal(early.reachability.hedgeReachable, true);
+  assert.ok(early.reachability.liquidationDistancePct > 15.5);
+  assert.ok(early.reachability.maxLeverageForHedge > 6);
+
+  const late = await (await handleRequest(
+    request('/api/simulate?mode=demo&market=SOL&side=long&leverage=20&eventProb=0.43&eventTriggerPct=-15.5'),
+    {},
+  )).json();
+  assert.equal(late.reachability.hedgeReachable, false);
+  assert.ok(late.reachability.liquidationDistancePct < 15.5);
+  assert.ok(late.reachability.hedgeGapPct > 0);
+  assert.ok(late.reachability.maxLeverageForHedge < 20);
+  assert.ok(late.kpis.drawdownCutPct >= 0);
+});
+
 test('POST /api/plan demo builds a deterministic unsigned route with zero private keys', async () => {
   const init = {
     method: 'POST',
@@ -413,6 +433,28 @@ test('demo JSON is byte-identical across calls and performs zero sockets', async
   const c = await (await handleRequest(request('/api/simulate?mode=demo'), {})).text();
   const d = await (await handleRequest(request('/api/simulate?mode=demo'), {})).text();
   assert.equal(c, d);
+});
+
+test('mobile compact charts keep type legible and stay inside the viewport', () => {
+  const position = computePerpPosition({
+    price: 100, side: 'long', collateralUsd: 2500, leverage: 6, holdDays: 7,
+    openFeePct: 0.06, hourlyBorrowRatePct: 0.0014,
+  });
+  const hedge = computeEventHedge({ position, eventProb: 0.43, triggerSpotPct: -15, hedgeBudgetUsd: 300 });
+  const compact = payoffCurveSvg(hedge.payoffSeries, { liqPct: -16.5, triggerPct: -15, compact: true });
+  assert.ok(compact.includes('viewBox="0 0 400 430"'));
+  assert.ok(compact.includes('font-size="13"'), 'compact labels must use a 13px face');
+  assert.ok(compact.includes('PERP + EVENT HEDGE PAYOFF · USD'));
+
+  const impact = compareAmmImpact({ p: 0.43, L: 100000, tradeUsd: 2500, tauDays: 7, totalDays: 30 });
+  const impactCompact = pmAmmImpactSvg(impact, { compact: true });
+  assert.ok(impactCompact.includes('viewBox="0 0 400 430"'));
+  assert.ok(impactCompact.includes('pm-AMM'));
+
+  const lvr = lvrProfile({ L: 100000, tauDays: 7, totalDays: 30 });
+  const lvrCompact = pmAmmLvrSvg(lvr, { compact: true });
+  assert.ok(lvrCompact.includes('viewBox="0 0 400 430"'));
+  assert.ok(lvrCompact.includes('· × pm-AMM'));
 });
 
 test('worker bundle exports fetch with zero dynamic imports and zero node:fs', async () => {

@@ -74,7 +74,7 @@ function parseSimulation(params, desk) {
   const eventProb = readNumber(params, 'eventProb', desk.defaults.position.eventProb, details, 'eventProb', 0.001, 0.999);
   const eventTriggerPct = readNumber(params, 'eventTriggerPct', desk.defaults.position.eventTriggerPct, details, 'eventTriggerPct', -35, 35);
   const p = readNumber(params, 'p', desk.defaults.pmamm.p, details, 'p', 0.01, 0.99);
-  const L = readNumber(params, 'L', desk.defaults.pmamm.L, details, 'L', 100, 1_000_000);
+  const L = readNumber(params, 'L', desk.defaults.pmamm.L, details, 'L', 100, 10_000_000);
   const tradeUsd = readNumber(params, 'tradeUsd', desk.defaults.pmamm.tradeUsd, details, 'tradeUsd', 100, 25_000);
   const tauDays = readNumber(params, 'tauDays', desk.defaults.pmamm.tauDays, details, 'tauDays', 0.01, 365);
   const totalDays = readNumber(params, 'totalDays', desk.defaults.pmamm.totalDays, details, 'totalDays', 0.01, 365);
@@ -149,10 +149,27 @@ export function analyzeDesk(desk, p) {
     hedgeBudgetUsd,
   });
   const pmamm = buildPmamm(p);
-  const selected = desk.events[0] || null;
+  // Bind the catalyst that belongs to this market; a BTC strike is not the
+  // hedge for a SOL position unless the trader explicitly picks it.
+  const selected = desk.events.find((e) => e.id === p.marketId)
+    || desk.events.find((e) => e.market === p.market)
+    || desk.events[0]
+    || null;
+  // Does the catalyst strike land before the liquidation rail? For a long,
+  // the hedge only rescues the position if the trigger is inside the liq
+  // distance. maxLeverage = 0.99 / |trigger| because liqMove = 0.99/leverage.
+  const adverseTriggerPct = p.side === 'long' ? Math.abs(Math.min(p.eventTriggerPct, 0)) : Math.abs(Math.max(p.eventTriggerPct, 0));
+  const hedgeReachable = adverseTriggerPct > 0 && adverseTriggerPct < position.distToLiqPct;
+  const maxLeverageForHedge = adverseTriggerPct > 0 ? Math.floor((0.99 / (adverseTriggerPct / 100)) * 10) / 10 : null;
+  const hedgeGapPct = adverseTriggerPct - position.distToLiqPct;
   const payoffSvg = payoffCurveSvg(hedge.payoffSeries, {
     liqPct: -position.distToLiqPct,
     triggerPct: p.eventTriggerPct,
+  });
+  const payoffSvgCompact = payoffCurveSvg(hedge.payoffSeries, {
+    liqPct: -position.distToLiqPct,
+    triggerPct: p.eventTriggerPct,
+    compact: true,
   });
 
   const kpis = {
@@ -171,6 +188,10 @@ export function analyzeDesk(desk, p) {
     pmAmmImpactBps: round(pmamm.selected.pmAmmBps, 2),
     cpmmImpactBps: round(pmamm.selected.cpmmBps, 2),
     lmsrImpactBps: round(pmamm.selected.lmsrBps, 2),
+    hedgeReachable,
+    maxLeverageForHedge,
+    hedgeGapPct: round(hedgeGapPct, 2),
+    adverseTriggerPct: round(adverseTriggerPct, 2),
   };
 
   return {
@@ -214,8 +235,18 @@ export function analyzeDesk(desk, p) {
     },
     charts: {
       payoffSvg,
+      payoffSvgCompact,
       impactSvg: pmamm.charts.impactSvg,
+      impactSvgCompact: pmamm.charts.impactSvgCompact,
       lvrSvg: pmamm.charts.lvrSvg,
+      lvrSvgCompact: pmamm.charts.lvrSvgCompact,
+    },
+    reachability: {
+      hedgeReachable,
+      maxLeverageForHedge,
+      hedgeGapPct: round(hedgeGapPct, 2),
+      adverseTriggerPct: round(adverseTriggerPct, 2),
+      liquidationDistancePct: round(position.distToLiqPct, 2),
     },
     kpis,
     privateKeys: false,
@@ -223,7 +254,16 @@ export function analyzeDesk(desk, p) {
 }
 
 function defaultsFromDesk(desk) {
-  return { ...desk.defaults.position, ...desk.defaults.pmamm };
+  return {
+    ...desk.defaults.position,
+    ...desk.defaults.pmamm,
+    // The UI has a single catalyst selector; bind it to the desk's default.
+    eventProb: desk.events.find((e) => e.id === desk.defaults.position.marketId)?.probability
+      ?? desk.defaults.position.eventProb,
+    eventTriggerPct: desk.events.find((e) => e.id === desk.defaults.position.marketId)?.triggerPct
+      ?? desk.defaults.position.eventTriggerPct,
+    marketId: desk.defaults.position.marketId,
+  };
 }
 
 function simulationFromRequest(params, desk) {
@@ -285,13 +325,16 @@ export async function handleRequest(request, env = {}) {
   }
 
   if (path === '/api/health') {
+    const mode = modeOf(url);
     return json({
       ok: true,
       service: 'deltaforecast',
       privateKeys: false,
       version: '1.0.0',
-      mode: modeOf(url),
+      mode,
       time: new Date().toISOString(),
+      upstreams: ['jupiter-perps', 'polymarket-gamma', 'solana-mainnet-rpc', 'jupiter-lite-swap'],
+      apiKeysRequired: 0,
     });
   }
 

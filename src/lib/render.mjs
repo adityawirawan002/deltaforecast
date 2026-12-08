@@ -12,6 +12,11 @@ const CSS = `
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+section{scroll-margin-top:76px}
+.chartwrap{overflow:hidden}
+.chartwrap svg{display:block;width:100%;height:auto}
+.chartwrap.compact{display:none}
+@media(max-width:640px){.chartwrap.wide{display:none}.chartwrap.compact{display:block}}
 body{min-height:100vh;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
 button,input,select{font:inherit}
@@ -113,6 +118,11 @@ td.pos{color:var(--emerald)}td.neg{color:var(--crimson)}
 .note{border:1px solid #1D3A4C;background:linear-gradient(180deg,#0B1A23,#0A131C);padding:13px 15px;font-size:11.5px;line-height:1.65;color:#A9C3D6}
 .note b{color:var(--cobalt)}
 .note .k{font-family:var(--mono);font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:6px}
+.reach{display:flex;gap:8px;align-items:flex-start;border:1px solid #223146;background:#0A101A;padding:9px 10px;margin-top:10px;font-size:10.5px;line-height:1.45;color:var(--muted)}
+.reach .ic{font-family:var(--mono);font-size:12px;line-height:1.1;flex:0 0 auto}
+.reach.bad{border-color:#4A2A35;background:#1B1016;color:#FFB4C2}
+.reach.good{border-color:#164A3A;background:#0B1A16;color:#8FE9C7}
+.reach b{font-family:var(--mono);letter-spacing:.03em}
 .plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .wallet{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .wallet input{flex:1 1 200px;min-width:0;background:#0A101A;border:1px solid #223146;color:var(--ink);padding:9px 10px;font-family:var(--mono);font-size:11px}
@@ -260,7 +270,7 @@ function catalystOptions(events, selectedId) {
   return events
     .map(
       (e) =>
-        `<option value="${escapeXml(e.id)}" data-prob="${e.probability}" data-trigger="${e.triggerPct}" data-asset="${e.asset}"${e.id === selectedId ? ' selected' : ''}>${escapeXml(
+        `<option value="${escapeXml(e.id)}" data-prob="${e.probability}" data-trigger="${e.triggerPct}" data-asset="${e.market}"${e.id === selectedId ? ' selected' : ''}>${escapeXml(
           `${Math.round(e.probability * 100)}¢ · ${e.question.slice(0, 76)}`,
         )}</option>`,
     )
@@ -271,7 +281,10 @@ export function renderDesk({ desk, analysis, mode }) {
   const { markets, events, chain, source_health: health } = desk;
   const p = analysis.params;
   const k = analysis.kpis;
-  const selected = events.find((e) => e.id === analysis.selectedEvent?.id) || events[0];
+  const selected = events.find((e) => e.id === analysis.params.marketId)
+    || events.find((e) => e.id === analysis.selectedEvent?.id)
+    || events.find((e) => e.market === p.market)
+    || events[0];
   const quote = desk.defaults;
   const activeMarket = markets.find((m) => m.symbol === p.market) || markets[0];
   const captured = String(desk.capturedAt || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z');
@@ -362,12 +375,19 @@ export function renderDesk({ desk, analysis, mode }) {
             <div class="kpi"><div class="k">Max payout</div><div class="v good" data-k="hedgeMaxPayoutUsd">${fmtUsd(k.hedgeMaxPayoutUsd, 2)}</div><div class="s">at $1 settlement</div></div>
             <div class="kpi"><div class="k">Drawdown cut</div><div class="v good" data-k="drawdownCutPct">${fmtNum(k.drawdownCutPct, 1)}%</div><div class="s">at trigger strike</div></div>
           </div>
+          <div class="reach ${k.hedgeReachable ? 'good' : 'bad'}" id="reach">
+            <span class="ic">${k.hedgeReachable ? '✓' : '!'}</span>
+            <span id="reach-text">${k.hedgeReachable
+              ? `Catalyst lands <b>${fmtNum(Math.abs(k.hedgeGapPct), 2)}pp before</b> the liquidation rail. The hedge pays while the position is still alive.`
+              : `Catalyst strikes <b>${fmtNum(Math.abs(k.hedgeGapPct), 2)}pp beyond</b> the liquidation rail. Cap leverage at <b>${fmtNum(k.maxLeverageForHedge, 1)}×</b> or the position is liquidated before the hedge pays.`}</span>
+          </div>
         </div>
       </div>
       <div class="stack">
         <div class="chartbox">
           <div class="panelhd"><h3>Payoff · unhedged vs hedged</h3><span id="payoff-meta">TRIGGER ${fmtPct(p.eventTriggerPct, 1)} · PROB ${(p.eventProb * 100).toFixed(0)}¢</span></div>
-          <div class="chartwrap" id="payoff-chart">${analysis.charts.payoffSvg}</div>
+          <div class="chartwrap wide" id="payoff-chart">${analysis.charts.payoffSvg}</div>
+          <div class="chartwrap compact" id="payoff-chart-compact">${analysis.charts.payoffSvgCompact || analysis.charts.payoffSvg}</div>
           <div class="chartnote">Gross perp PnL before fees and carry. Hedge leg pays (budget / p) − budget when the catalyst resolves; otherwise the premium is lost. Liq rail is the 1% maintenance margin threshold.</div>
         </div>
         <div class="panel">
@@ -417,11 +437,13 @@ export function renderDesk({ desk, analysis, mode }) {
       <div class="labcharts">
         <div class="chartbox">
           <div class="panelhd"><h3>Impact ladder · bps</h3><span>LOG SIZE</span></div>
-          <div class="chartwrap" id="impact-chart">${analysis.charts.impactSvg}</div>
+          <div class="chartwrap wide" id="impact-chart">${analysis.charts.impactSvg}</div>
+          <div class="chartwrap compact" id="impact-chart-compact">${analysis.charts.impactSvgCompact || analysis.charts.impactSvg}</div>
         </div>
         <div class="chartbox">
           <div class="panelhd"><h3>LVR / pool value · normalized</h3><span>LOG SCALE</span></div>
-          <div class="chartwrap" id="lvr-chart">${analysis.charts.lvrSvg}</div>
+          <div class="chartwrap wide" id="lvr-chart">${analysis.charts.lvrSvg}</div>
+          <div class="chartwrap compact" id="lvr-chart-compact">${analysis.charts.lvrSvgCompact || analysis.charts.lvrSvg}</div>
         </div>
         <div class="note"><span class="k">Solana / Predict pm-AMM note</span>${escapeXml(analysis.pmamm.note)}</div>
       </div>
@@ -436,8 +458,8 @@ export function renderDesk({ desk, analysis, mode }) {
         <div class="panelbd">
           <div class="form">
             <div class="frow">
-              <div class="field"><label for="pl-market">Collateral asset</label><select id="pl-market"><option value="SOL">USDC → SOL</option><option value="BTC">USDC → BTC</option><option value="ETH">USDC → ETH</option></select></div>
-              <div class="field"><label for="pl-amount">Collateral USD</label><input id="pl-amount" type="number" min="10" step="50" value="${quote.position.collateralUsd}"/></div>
+              <div class="field"><label for="pl-market">Collateral asset</label><select id="pl-market"><option value="SOL"${p.market === 'SOL' ? ' selected' : ''}>USDC → SOL</option><option value="BTC"${p.market === 'BTC' ? ' selected' : ''}>USDC → BTC</option><option value="ETH"${p.market === 'ETH' ? ' selected' : ''}>USDC → ETH</option></select></div>
+              <div class="field"><label for="pl-amount">Collateral USD</label><input id="pl-amount" type="number" min="10" step="50" value="${analysis.position.collateralUsd}"/></div>
             </div>
             <div class="field"><label for="pl-wallet">Solana wallet public key · optional</label><input id="pl-wallet" type="text" spellcheck="false" autocomplete="off" placeholder="Paste a public key for unsigned tx preview"/></div>
             <div class="wallet">
@@ -462,7 +484,7 @@ export function renderDesk({ desk, analysis, mode }) {
         <thead><tr><th>Program</th><th>Address</th><th>Executable</th><th>Lamports</th><th>Owner</th><th>Slot</th></tr></thead>
         <tbody>${chain.programs
           .map(
-            (prog) => `<tr><td>${escapeXml(prog.label)}</td><td>${escapeXml(prog.address)}</td><td class="${prog.executable ? 'pos' : ''}">${prog.executable ? 'YES' : 'NO'}</td><td>${fmtNum(prog.lamports, 0)}</td><td>${escapeXml(String(prog.owner || '—').slice(0, 18))}…</td><td>${fmtNum(prog.slot, 0)}</td></tr>`,
+            (prog) => `<tr><td>${escapeXml(prog.label)}</td><td>${escapeXml(prog.address)}</td><td class="${prog.executable ? 'pos' : ''}">${prog.executable ? 'YES' : 'NO'}</td><td>${fmtNum(prog.lamports, 0)}</td><td>${escapeXml(String(prog.owner || '—').slice(0, 18))}…</td><td>${fmtNum(prog.slot || desk.slot, 0)}</td></tr>`,
           )
           .join('')}</tbody>
       </table>
@@ -500,6 +522,12 @@ export function renderDesk({ desk, analysis, mode }) {
     params.set('totalDays', $('p-total').value || '30');
     return params;
   }
+  function syncCatalyst(asset){
+    var sel=$('f-catalyst');if(!sel)return;
+    for(var i=0;i<sel.options.length;i++){
+      if(sel.options[i].getAttribute('data-asset')===asset){sel.selectedIndex=i;return;}
+    }
+  }
   function money(v,d){var n=Number(v);if(!isFinite(n))return '—';if(Math.abs(n)>=1000000)return '$'+(n/1000000).toFixed(2)+'M';if(Math.abs(n)>=1000)return '$'+(n/1000).toFixed(Math.abs(n)>=10000?1:2)+'k';return '$'+n.toFixed(d==null?0:d);}
   function num(v,d){var n=Number(v);if(!isFinite(n))return '—';return n.toLocaleString('en-US',{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d});}
   function pct(v,d){var n=Number(v);if(!isFinite(n))return '—';return (n>=0?'+':'−')+Math.abs(n).toFixed(d==null?1:d)+'%';}
@@ -531,7 +559,17 @@ export function renderDesk({ desk, analysis, mode }) {
       setText('hedgeBudgetUsd',money(k.hedgeBudgetUsd,2));
       setText('hedgeMaxPayoutUsd',money(k.hedgeMaxPayoutUsd,2),'good');
       setText('drawdownCutPct',num(k.drawdownCutPct,1)+'%','good');
+      var reach=$('reach');var reachText=$('reach-text');
+      if(reach&&body.reachability){
+        var r=body.reachability;
+        reach.className='reach '+(r.hedgeReachable?'good':'bad');
+        reach.querySelector('.ic').textContent=r.hedgeReachable?'✓':'!';
+        reachText.innerHTML=r.hedgeReachable
+          ? 'Catalyst lands <b>'+num(Math.abs(r.hedgeGapPct),2)+'pp before</b> the liquidation rail. The hedge pays while the position is still alive.'
+          : 'Catalyst strikes <b>'+num(Math.abs(r.hedgeGapPct),2)+'pp beyond</b> the liquidation rail. Cap leverage at <b>'+num(r.maxLeverageForHedge,1)+'×</b> or the position is liquidated before the hedge pays.';
+      }
       $('payoff-chart').innerHTML=body.charts.payoffSvg;
+      if($('payoff-chart-compact'))$('payoff-chart-compact').innerHTML=body.charts.payoffSvgCompact||body.charts.payoffSvg;
       $('payoff-meta').textContent='TRIGGER '+pct(body.params.eventTriggerPct,1)+' · PROB '+Math.round(body.params.eventProb*100)+'¢';
       renderCatalysts(body.events,body.selectedEvent?body.selectedEvent.id:'');
       setKpi('k-pm',k.pmAmmImpactBps.toFixed(1)+' bps','good');
@@ -540,6 +578,10 @@ export function renderDesk({ desk, analysis, mode }) {
       setKpi('k-dl',money(body.pmamm.dynamicL));
       $('impact-chart').innerHTML=body.charts.impactSvg;
       $('lvr-chart').innerHTML=body.charts.lvrSvg;
+      if($('impact-chart-compact'))$('impact-chart-compact').innerHTML=body.charts.impactSvgCompact||body.charts.impactSvg;
+      if($('lvr-chart-compact'))$('lvr-chart-compact').innerHTML=body.charts.lvrSvgCompact||body.charts.lvrSvg;
+      if($('impact-chart-compact'))$('impact-chart-compact').innerHTML=body.charts.impactSvgCompact||body.charts.impactSvg;
+      if($('lvr-chart-compact'))$('lvr-chart-compact').innerHTML=body.charts.lvrSvgCompact||body.charts.lvrSvg;
       renderImpact(body.pmamm.impact);
     }).catch(function(){});
   }
@@ -549,6 +591,10 @@ export function renderDesk({ desk, analysis, mode }) {
       if(!body||body.error)return;
       $('impact-chart').innerHTML=body.charts.impactSvg;
       $('lvr-chart').innerHTML=body.charts.lvrSvg;
+      if($('impact-chart-compact'))$('impact-chart-compact').innerHTML=body.charts.impactSvgCompact||body.charts.impactSvg;
+      if($('lvr-chart-compact'))$('lvr-chart-compact').innerHTML=body.charts.lvrSvgCompact||body.charts.lvrSvg;
+      if($('impact-chart-compact'))$('impact-chart-compact').innerHTML=body.charts.impactSvgCompact||body.charts.impactSvg;
+      if($('lvr-chart-compact'))$('lvr-chart-compact').innerHTML=body.charts.lvrSvgCompact||body.charts.lvrSvg;
       renderImpact(body.impact);
       setKpi('k-pm',body.selected.pmAmmBps.toFixed(1)+' bps','good');
       setKpi('k-cp',body.selected.cpmmBps.toFixed(1)+' bps','bad');
@@ -561,7 +607,11 @@ export function renderDesk({ desk, analysis, mode }) {
   ['f-collateral','f-leverage','f-hold','f-hedge','f-asset','f-catalyst'].forEach(function(id){
     var el=$(id);if(!el)return;
     el.addEventListener('input',function(){if(id==='f-asset')state.asset=el.value;schedule(runAnalyze);});
-    el.addEventListener('change',function(){if(id==='f-asset')state.asset=el.value;if(id==='f-catalyst'){var o=el.options[el.selectedIndex];if(o&&o.getAttribute('data-asset')){state.asset=o.getAttribute('data-asset');var sel=$('f-asset');if(sel){sel.value=state.asset;}}}runAnalyze();});
+    el.addEventListener('change',function(){
+      if(id==='f-asset'){state.asset=el.value;syncCatalyst(state.asset);}
+      if(id==='f-catalyst'){var o=el.options[el.selectedIndex];if(o&&o.getAttribute('data-asset')){state.asset=o.getAttribute('data-asset');var sel=$('f-asset');if(sel){sel.value=state.asset;}cards.forEach(function(c){c.classList.toggle('active',c.getAttribute('data-asset')===state.asset);});}}
+      runAnalyze();
+    });
   });
   ['p-p','p-L','p-order','p-tau','p-total'].forEach(function(id){
     var el=$(id);if(!el)return;
@@ -582,6 +632,7 @@ export function renderDesk({ desk, analysis, mode }) {
       state.asset=card.getAttribute('data-asset');
       cards.forEach(function(c){c.classList.toggle('active',c===card);});
       var sel=$('f-asset');if(sel)sel.value=state.asset;
+      syncCatalyst(state.asset);
       runAnalyze();
     });
   });

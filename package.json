@@ -10,7 +10,8 @@
     "build:worker": "node scripts/build-worker.mjs",
     "capture": "node scripts/capture-fixtures.mjs",
     "test": "node scripts/build-worker.mjs && node --test",
-    "verify": "node scripts/verify-ui.mjs"
+    "verify": "node scripts/verify-ui.mjs",
+    "verify:live": "node scripts/verify-live.mjs"
   },
   "engines": {
     "node": ">=20"
